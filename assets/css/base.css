@@ -131,6 +131,11 @@ pre.code .c { color: var(--mute); }
 .btn-discord:hover { background: #4752c4; border-color: #4752c4; }
 .btn-discord .discord-mark { flex: none; }
 
+/* Footer support button: quiet outline, green heart */
+.club-footer .btn-support { margin-top: 4px; padding: 8px 16px; font-size: 14px; color: var(--paper); }
+.club-footer .btn-support:hover { color: var(--paper); text-decoration: none; border-color: var(--green); }
+.btn-support .heart-mark { flex: none; color: var(--green); }
+
 /* "...and more": the second tier, smaller cards */
 .more-tier { margin-top: 72px; }
 .more-tier h2 { font-size: 30px; margin-bottom: 6px; }
