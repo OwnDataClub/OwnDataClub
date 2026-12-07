@@ -20,7 +20,7 @@ import markdown
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE_URL = 'https://owndata.club/'
-PUBLISHED = ['index.html', '404.html', 'CNAME', 'about', 'assets', 'projects']
+PUBLISHED = ['index.html', '404.html', 'CNAME', 'about', 'assets', 'support', 'projects']
 TEMPLATE = ROOT / 'templates' / 'blog.html'
 REQUIRED = ('title', 'date', 'description')
 
