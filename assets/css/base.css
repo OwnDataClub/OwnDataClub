@@ -130,8 +130,6 @@ pre.code .c { color: var(--mute); }
 .btn-discord { background: #5865f2; border-color: #5865f2; color: #fff; }
 .btn-discord:hover { background: #4752c4; border-color: #4752c4; }
 .btn-discord .discord-mark { flex: none; }
-.club-footer .btn-discord { margin-top: 4px; color: #fff; }
-.club-footer .btn-discord:hover { color: #fff; text-decoration: none; }
 
 /* "...and more": the second tier, smaller cards */
 .more-tier { margin-top: 72px; }
