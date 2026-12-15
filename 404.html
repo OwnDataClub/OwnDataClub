@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Not found | OwnDataClub</title>
 <meta name="theme-color" content="#0d1110">
-<style>body{background:#0d1110;color:#d9dcd6;font:17px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;text-align:center}h1{color:#f1eee4;font-size:44px;margin:0 0 8px}a{color:#3be38b}</style>
+<style>body{background:#0d1110;color:#d9dcd6;font:17px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;text-align:center}h1{color:#f1eee4;font-size:44px;margin:0 0 8px}a{color:#3be38b}summary{cursor:pointer}summary svg{vertical-align:middle;margin-inline-end:.4em}.lang-menu{display:grid;grid-template-columns:repeat(2,1fr);list-style:none;padding:0;gap:.5em}.lang-menu [aria-current]{color:inherit}</style>
 <script defer src="https://umami.geiser.cloud/script.js" data-website-id="ea1de2bf-b312-46a4-a98b-42479a3a85f2" data-domains="owndata.club"></script>
 </head>
 <body>
@@ -14,8 +14,28 @@
 <p>This page does not exist. <a id="home" href="/">Go to the home page</a>.</p>
 </main>
 <script>
-  // Works both under github.io/OwnDataClub/ and at the root of a custom domain.
-  if (location.pathname.indexOf('/OwnDataClub/') === 0) document.getElementById('home').href = '/OwnDataClub/';
+  // GitHub Pages serves this file at the missing URL, even under a language prefix.
+  const base = location.pathname.startsWith('/OwnDataClub/') ? '/OwnDataClub' : '';
+  const path = location.pathname.slice(base.length);
+  const local404 = '/' + path.split('/')[1] + '/404.html';
+  function fixLinks() {
+    if (base) document.querySelectorAll('main a').forEach(a => { a.pathname = base + a.pathname; });
+  }
+  fixLinks();
+  if (path !== local404 && Array.from(document.querySelectorAll('.lang-menu a'))
+      .some(a => a.pathname === base + local404)) {
+    fetch(base + local404).then(response => {
+      if (!response.ok) return;
+      return response.text().then(text => {
+        const page = new DOMParser().parseFromString(text, 'text/html');
+        document.documentElement.lang = page.documentElement.lang;
+        document.documentElement.dir = page.documentElement.dir || 'ltr';
+        document.title = page.title;
+        document.querySelector('main').replaceWith(page.querySelector('main'));
+        fixLinks();
+      });
+    }).catch(() => {}); // The default message and language menu remain available offline.
+  }
 </script>
 </body>
 </html>

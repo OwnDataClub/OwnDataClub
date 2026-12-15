@@ -1,8 +1,8 @@
 # Custom domain
 
-The site is live at https://geiserx.github.io/OwnDataClub/ until owndata.club points at GitHub Pages.
+The site is live at https://owndata.club/. GitHub Pages answers every `owndataclub.github.io/OwnDataClub/` URL with a 301 to the same path on owndata.club, missing pages included.
 
-Every link and asset path in the site is relative, so the same files work under `/OwnDataClub/` and at the root of a domain.
+Page links and asset paths are relative, so the pages also work under a subpath such as `/OwnDataClub/`. The one exception is the language menu on the 404 pages: a 404 page is served at any depth, so its menu links start at the domain root.
 
 ## Steps, once the DNS records resolve
 

@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/OwnDataClub/OwnDataClub?style=flat-square" alt="License"></a>
 </p>
 
-OwnDataClub is the website of owndata.club: the case for self-hosting, and a page for each project we build to keep your data on hardware you control. It is plain HTML, CSS and a little JavaScript, served by GitHub Pages. One small Python script renders the blog from Markdown.
+OwnDataClub is the website of owndata.club: the case for self-hosting, and a page for each project we build to keep your data on hardware you control. It is plain HTML, CSS and a little JavaScript, served by GitHub Pages. The Python build renders the blog from Markdown and generates the site in 20 languages.
 
 ## Features
 
@@ -17,7 +17,8 @@ OwnDataClub is the website of owndata.club: the case for self-hosting, and a pag
 - An "...and more" section with smaller cards: CashPilot, VPN Bypass, the GenieACS tools, tailscale-rs, the ISP software, the music library tools, Biblical Atlas, Radares Anunciados, the Jellyfin tools and the awesome lists.
 - A "member of OwnDataClub" badge, `assets/badge/member.svg`, for the README of every member repository.
 - One list of projects in `assets/js/projects.js`, which the home page and the project index read.
-- A blog: one Markdown file per post in `blog/posts/`, with an index and an Atom feed. Drafts never publish.
+- A blog with one Markdown file per post in `blog/posts/`, a localized index and a shared English Atom feed. Drafts never publish.
+- Available in 20 languages (`en` at the root, plus 19 under `/<lang>/` including right-to-left Arabic), generated at build time from the English HTML and `i18n/<lang>.json` catalogs with a zero-JS language switcher.
 - An about page on the initiative and the person who builds it.
 - Self-hosted Umami counts pageviews without cookies. The site serves its own fonts and images.
 - Dark theme, and layouts that work from a 390 px phone to a wide desktop.
@@ -40,7 +41,7 @@ Open http://localhost:8000. The check script confirms that the build wrote the b
 - [Custom domain](docs/custom-domain.md): moving the site from github.io to owndata.club
 - [Brand](docs/brand.md): the logo, the colours and the fonts
 
-Each page is a file you can open and edit. The blog build needs one pinned package, Python-Markdown, and runs in the Pages workflow.
+Edit English pages, posts and project descriptions in the source tree. Run `python3 .github/scripts/build-site.py --extract-keys` to print the required English strings as JSON. Add translations to each catalog in `i18n/`, preserving inline placeholders and brand names. Rebuild and run the check before publishing. It checks catalog coverage, links between languages and the destinations of links on each translated page.
 
 ## License
 
