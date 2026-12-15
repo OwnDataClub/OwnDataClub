@@ -1,6 +1,6 @@
 # OwnDataClub
 
-The website of owndata.club: plain HTML, CSS and a little JavaScript, served by GitHub Pages. The only build step renders the blog posts from Markdown.
+The website of owndata.club: plain HTML, CSS and a little JavaScript, served by GitHub Pages. The build renders the blog from Markdown and generates the localized site.
 
 ## Layout
 
@@ -21,6 +21,7 @@ The website of owndata.club: plain HTML, CSS and a little JavaScript, served by 
 - Every claim on a project page must match that project's own README. Do not invent numbers.
 - Adding a project: follow `docs/adding-a-project.md`.
 - Writing a post: follow `docs/writing-a-post.md`.
+- When editing English copy, run `python3 .github/scripts/build-site.py --extract-keys`. Update all 19 catalogs, including image descriptions and descriptive project labels. Keep numbered placeholders paired and preserve repository names, brands and commands.
 - Before you push, run `python3 .github/scripts/build-site.py && python3 .github/scripts/check-site.py _site`. CI runs both.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->

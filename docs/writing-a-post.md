@@ -1,6 +1,6 @@
 # Writing a post
 
-A post is one Markdown file in `blog/posts/`. Add the file, merge it to `main`, and the site publishes it. No other file needs a change.
+Write the English post in `blog/posts/` and add its translations to the catalogs in `i18n/`. The site publishes the post when the changes reach `main`. Drafts need only the Markdown file.
 
 ## The file
 
@@ -32,7 +32,8 @@ Put images in `blog/images/`. In the post, link them as `../images/name.jpg`. Th
 
 1. Open https://github.com/OwnDataClub/OwnDataClub/tree/main/blog/posts and choose **Add file**, then **Create new file**.
 2. Type the file name and the post, then choose **Commit changes** and **Create a new branch** and open a pull request.
-3. Merge the pull request. The site shows the post a minute or two later.
+3. For a published post, add the translations described below to the same branch.
+4. Merge the pull request once the checks pass. The site shows the post a minute or two later.
 
 To upload an image, open `blog/images/` and choose **Add file**, then **Upload files**, in the same branch.
 
@@ -48,7 +49,7 @@ Open http://localhost:8000/blog/. Drafts do not show in the preview either. Set 
 
 ## Translations
 
-Published posts are built in all 20 languages from the English Markdown file and the JSON catalogs in `i18n/<lang>.json`. When you publish a post (`draft: false`), add translations for its title, description, headings and paragraphs to each file in `i18n/`. Run `python3 .github/scripts/build-site.py --extract-keys` to list every translatable string, and `python3 .github/scripts/check-site.py _site` to verify no language is missing a key. Keep inline placeholders (`<a1>...</a1>`, `<code1/>`, `<strong>...</strong>`, `<em>...</em>`) unchanged. Draft posts are skipped and need no translations until published.
+Published posts are built in all 20 languages from the English Markdown file and the JSON catalogs in `i18n/<lang>.json`. When you publish a post (`draft: false`), add translations for its title, description, headings, paragraphs and image alt text to each file in `i18n/`. Run `python3 .github/scripts/build-site.py --extract-keys` to list every translatable string, and `python3 .github/scripts/check-site.py _site` to verify no language is missing a key. Keep inline placeholders (`<a1>...</a1>`, `<code1/>`, `<strong>...</strong>`, `<em>...</em>`) unchanged. Draft posts are skipped and need no translations until published.
 
 ## What the build makes
 
