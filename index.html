@@ -104,7 +104,7 @@
     </div>
   </section>
 
-  <section id="projects" aria-label="Projects">
+  <section id="projects" aria-label="Projects" data-label-details="Details" data-label-all="All" data-label-browser="Browser">
     <div class="filters" id="filters" role="group" aria-label="Filter by where it runs"></div>
     <div class="grid" id="grid"></div>
     <noscript><ul><li><a href="projects/owngenome/">OwnGenome</a></li><li><a href="projects/ownhealth/">OwnHealth</a></li><li><a href="projects/telegram-archive/">Telegram Archive</a></li><li><a href="projects/cashpilot/">CashPilot</a></li><li><a href="projects/declarenta/">DeclaRenta</a></li><li><a href="projects/pumperly/">Pumperly</a></li><li><a href="projects/vpn-bypass/">VPN Bypass</a></li><li><a href="projects/lynxprompt/">LynxPrompt</a></li><li><a href="projects/akou/">akou</a></li><li><a href="projects/duplicacy/">Duplicacy ecosystem</a></li><li><a href="projects/wayback-archive/">Wayback Archive ecosystem</a></li><li><a href="projects/genieacs/">GenieACS ecosystem</a></li><li><a href="projects/tailscale-rs/">tailscale-rs and tailscaled-rs</a></li><li><a href="projects/isp-software/">ISP software</a></li><li><a href="projects/music/">Music library tools</a></li><li><a href="projects/biblical-atlas/">Biblical Atlas</a></li><li><a href="projects/radares-anunciados/">Radares Anunciados</a></li><li><a href="projects/jellyfin/">Jellyfin ecosystem</a></li><li><a href="projects/awesome-lists/">Awesome lists</a></li></ul></noscript>
@@ -159,25 +159,34 @@
 <script src="assets/js/projects.js"></script>
 <script src="assets/js/site.js"></script>
 <script>
+  var projSec = document.getElementById('projects');
+  var lblDetails = (projSec && projSec.dataset.labelDetails) || 'Details';
+  var lblAll = (projSec && projSec.dataset.labelAll) || 'All';
+  var lblBrowser = (projSec && projSec.dataset.labelBrowser) || 'Browser';
   var card = function (p) {
     return '<article class="card" style="--c:' + p.accent + '" data-runs="' + p.runs.join(' ') + '">' +
       '<a class="shot" href="' + p.href + '" tabindex="-1" aria-hidden="true"><img src="' + p.img + '" alt="" loading="lazy" width="1400" height="875"></a>' +
       '<div class="body"><div class="meta"><span>' + ODC.esc(p.category) + '</span><span>' + ODC.esc(p.license) + '</span></div>' +
       '<h3>' + ODC.esc(p.name) + '</h3><p>' + ODC.esc(p.summary) + '</p>' +
-      '<div class="acts"><a href="' + p.href + '">Details</a><a href="' + p.repo + '">GitHub</a></div></div></article>';
+      '<div class="acts"><a href="' + p.href + '">' + ODC.esc(lblDetails) + '</a><a href="' + p.repo + '">GitHub</a></div></div></article>';
   };
   ODC.render('#grid', card, { tier: 'top' });
   ODC.render('#more-grid', function (p) {
     return '<a class="mini" style="--c:' + p.accent + '" href="' + p.href + '"><small>' + ODC.esc(p.category) + '</small><b>' + ODC.esc(p.name) + '</b><span>' + ODC.esc(p.tagline) + '</span></a>';
   }, { tier: 'more' });
   document.getElementById('count').textContent = ODC.projects.filter(function (p) { return (p.tier || 'top') === 'top'; }).length;
-  var cats = ['All', 'Docker', 'macOS', 'Browser'];
+  var cats = [
+    { key: 'All', label: lblAll },
+    { key: 'Docker', label: 'Docker' },
+    { key: 'macOS', label: 'macOS' },
+    { key: 'Browser', label: lblBrowser },
+  ];
   var f = document.getElementById('filters');
-  f.innerHTML = cats.map(function (c, i) { return '<button class="chip" type="button" aria-pressed="' + (i === 0) + '">' + ODC.esc(c) + '</button>'; }).join('');
+  f.innerHTML = cats.map(function (c, i) { return '<button class="chip" type="button" data-filter="' + ODC.esc(c.key) + '" aria-pressed="' + (i === 0) + '">' + ODC.esc(c.label) + '</button>'; }).join('');
   f.addEventListener('click', function (e) {
     var b = e.target.closest('.chip'); if (!b) return;
     f.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    var c = b.textContent;
+    var c = b.dataset.filter;
     document.querySelectorAll('#grid .card').forEach(function (el) { el.hidden = c !== 'All' && el.dataset.runs.split(' ').indexOf(c) < 0; });
   });
 </script>

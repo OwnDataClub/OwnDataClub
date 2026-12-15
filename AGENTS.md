@@ -11,7 +11,8 @@ The website of owndata.club: plain HTML, CSS and a little JavaScript, served by 
 - `assets/css/base.css`: fonts, colours, the shared header and footer, and the product and about page styles.
 - `assets/brand/`, `assets/fonts/`, `assets/img/projects/`: logos, self-hosted fonts and project screenshots.
 - `blog/posts/`: one Markdown file per post. `blog/images/` holds their images. `templates/blog.html` is the page shell.
-- `.github/scripts/build-site.py`: copies the site into `_site/` and renders the blog, its index and its Atom feed.
+- `i18n/`: one JSON translation catalog per non-English language (19 files). English HTML and `blog/posts/*.md` remain the single source of truth.
+- `.github/scripts/build-site.py`: copies the site into `_site/`, renders the blog, its index and its Atom feed, and generates `/<lang>/` for all 19 other languages using `.github/scripts/i18n.py`.
 
 ## Rules
 

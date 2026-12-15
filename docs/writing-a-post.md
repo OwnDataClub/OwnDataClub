@@ -46,6 +46,10 @@ python3 .github/scripts/build-site.py && python3 -m http.server -d _site 8000
 
 Open http://localhost:8000/blog/. Drafts do not show in the preview either. Set `draft: false` while you look, and set it back before you commit if the post is not ready.
 
+## Translations
+
+Published posts are built in all 20 languages from the English Markdown file and the JSON catalogs in `i18n/<lang>.json`. When you publish a post (`draft: false`), add translations for its title, description, headings and paragraphs to each file in `i18n/`. Run `python3 .github/scripts/build-site.py --extract-keys` to list every translatable string, and `python3 .github/scripts/check-site.py _site` to verify no language is missing a key. Keep inline placeholders (`<a1>...</a1>`, `<code1/>`, `<strong>...</strong>`, `<em>...</em>`) unchanged. Draft posts are skipped and need no translations until published.
+
 ## What the build makes
 
-`.github/scripts/build-site.py` runs in the Pages workflow. It copies the site into `_site/` and renders each post that is not a draft into `blog/<slug>/index.html`, with the header, footer, fonts and Umami tag of the other pages. It also writes `blog/index.html`, newest post first, and the Atom feed `blog/feed.xml`. `check-site.py _site` then checks every link and image of the result.
+`.github/scripts/build-site.py` runs in the Pages workflow. It copies the site into `_site/`, renders each post that is not a draft into `blog/<slug>/index.html`, writes `blog/index.html` (newest post first) and the English Atom feed `blog/feed.xml`, and generates the 19 translated versions under `_site/<lang>/` from `i18n/<lang>.json`. `check-site.py _site` then checks every link, image, hreflang tag and translation across all 20 languages.

@@ -10,6 +10,7 @@ Python-Markdown, pinned in .github/scripts/requirements.txt.
 """
 import argparse
 import html
+import json
 import re
 import shutil
 import sys
@@ -17,6 +18,9 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import markdown
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE_URL = 'https://owndata.club/'
@@ -169,10 +173,54 @@ def build(out):
         f'  <updated>{updated}</updated>\n'
         '  <author><name>OwnDataClub</name></author>\n'
         f'{entries}</feed>\n', encoding='utf-8')
-    print(f'built {out} with {len(posts)} posts')
+
+    # Snapshot all English HTML pages before generating localized copies.
+    en_pages = [
+        (p.relative_to(out), p.read_text(encoding='utf-8'))
+        for p in sorted(out.rglob('*.html'))
+    ]
+    projects_js_src = (ROOT / 'assets' / 'js' / 'projects.js').read_text(encoding='utf-8')
+
+    # Build localized copies under _site/<lang>/...
+    built_langs = 1
+    for lang_path, _, _, _ in i18n.NON_EN_LANGUAGES:
+        catalog = i18n.load_catalog(ROOT, lang_path)
+        if catalog is None:
+            print(f'warn: missing catalog i18n/{lang_path}.json; skipping {lang_path}', file=sys.stderr)
+            continue
+        built_langs += 1
+        (out / 'assets' / 'js' / f'projects-{lang_path}.js').write_text(
+            i18n.translate_projects_js(projects_js_src, catalog),
+            encoding='utf-8',
+        )
+        for rel_path, src_html in en_pages:
+            rel_posix = rel_path.as_posix()
+            dom = i18n.parse_html(src_html)
+            i18n.walk_translatable(dom, catalog=catalog)
+            i18n.localize_dates(dom, catalog)
+            i18n.rewrite_localized_urls(dom, rel_posix, lang_path)
+            i18n.inject_head_and_switcher(dom, rel_posix, lang_path, catalog=catalog)
+            dest = out / lang_path / rel_path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(i18n.render_node(dom), encoding='utf-8')
+
+    # Add canonical, hreflang, and language switcher to English pages.
+    for rel_path, src_html in en_pages:
+        rel_posix = rel_path.as_posix()
+        dom = i18n.parse_html(src_html)
+        i18n.inject_head_and_switcher(dom, rel_posix, 'en', catalog=None)
+        (out / rel_path).write_text(i18n.render_node(dom), encoding='utf-8')
+
+    print(f'built {out} with {len(posts)} posts in {built_langs} languages')
 
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=str(ROOT / '_site'))
-    build(Path(ap.parse_args().out).resolve())
+    ap.add_argument('--extract-keys', action='store_true', help='Print sorted JSON list of all translatable English keys')
+    args = ap.parse_args()
+    out_dir = Path(args.out).resolve()
+    build(out_dir)
+    if args.extract_keys:
+        keys = sorted(i18n.required_site_keys(out_dir, ROOT))
+        print(json.dumps(keys, ensure_ascii=False, indent=2))

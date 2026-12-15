@@ -2,6 +2,7 @@
 // so every link works both under github.io/OwnDataClub/ and at the root of owndata.club.
 (function () {
   var root = document.documentElement.getAttribute('data-root') || './';
+  var assetRoot = document.documentElement.getAttribute('data-asset-root') || root;
   var esc = function (s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -9,9 +10,10 @@
   };
   window.ODC = {
     root: root,
+    assetRoot: assetRoot,
     esc: esc,
     projects: (window.ODC_PROJECTS || []).map(function (p) {
-      return Object.assign({}, p, { href: root + 'projects/' + p.slug + '/', img: p.image ? root + p.image : null });
+      return Object.assign({}, p, { href: root + 'projects/' + p.slug + '/', img: p.image ? assetRoot + p.image : null });
     }),
     // Fill every element matching `selector` with one card per project. `card(p, i)` returns HTML.
     // opts.exclude skips one slug. opts.tier keeps only 'top' (the full products) or 'more' (the smaller ones).
@@ -27,4 +29,16 @@
   };
   var y = document.querySelectorAll('[data-year]');
   y.forEach(function (el) { el.textContent = new Date().getFullYear(); });
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('.lang-switch[open]').forEach(function (el) {
+      if (!el.contains(e.target)) el.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.lang-switch[open]').forEach(function (el) {
+        el.removeAttribute('open');
+      });
+    }
+  });
 })();

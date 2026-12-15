@@ -18,6 +18,7 @@ OwnDataClub is the website of owndata.club: the case for self-hosting, and a pag
 - A "member of OwnDataClub" badge, `assets/badge/member.svg`, for the README of every member repository.
 - One list of projects in `assets/js/projects.js`, which the home page and the project index read.
 - A blog: one Markdown file per post in `blog/posts/`, with an index and an Atom feed. Drafts never publish.
+- Available in 20 languages (`en` at the root, plus 19 under `/<lang>/` including right-to-left Arabic), generated at build time from the English HTML and `i18n/<lang>.json` catalogs with a zero-JS language switcher.
 - An about page on the initiative and the person who builds it.
 - Self-hosted Umami counts pageviews without cookies. The site serves its own fonts and images.
 - Dark theme, and layouts that work from a 390 px phone to a wide desktop.
