@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the published site into _site/ (or the folder given with --out).
 
-- Copies the hand-written pages and assets as they are.
+- Copies the hand-written pages and assets, then builds localized pages and project lists.
 - Renders every post in blog/posts/*.md into blog/<slug>/index.html, with the site's header and footer.
 - Writes blog/index.html (newest first) and the Atom feed blog/feed.xml.
 
@@ -110,7 +110,7 @@ def build(out):
     for path in sorted((ROOT / 'blog' / 'posts').glob('*.md')):
         meta, text = front_matter(path)
         if meta.get('draft') is True:
-            print(f'skip draft {path.name}')
+            print(f'skip draft {path.name}', file=sys.stderr)
             continue
         slug = slug_of(path)
         if slug in seen:
@@ -197,7 +197,7 @@ def build(out):
             rel_posix = rel_path.as_posix()
             dom = i18n.parse_html(src_html)
             i18n.walk_translatable(dom, catalog=catalog)
-            i18n.localize_dates(dom, catalog)
+            i18n.localize_dates(dom, catalog, lang_path)
             i18n.rewrite_localized_urls(dom, rel_posix, lang_path)
             i18n.inject_head_and_switcher(dom, rel_posix, lang_path, catalog=catalog)
             dest = out / lang_path / rel_path
@@ -211,7 +211,7 @@ def build(out):
         i18n.inject_head_and_switcher(dom, rel_posix, 'en', catalog=None)
         (out / rel_path).write_text(i18n.render_node(dom), encoding='utf-8')
 
-    print(f'built {out} with {len(posts)} posts in {built_langs} languages')
+    print(f'built {out} with {len(posts)} posts in {built_langs} languages', file=sys.stderr)
 
 
 if __name__ == '__main__':

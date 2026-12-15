@@ -37,7 +37,9 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       document.querySelectorAll('.lang-switch[open]').forEach(function (el) {
+        var restoreFocus = el.contains(document.activeElement);
         el.removeAttribute('open');
+        if (restoreFocus) el.querySelector('summary').focus();
       });
     }
   });

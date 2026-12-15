@@ -11,14 +11,17 @@ Run it on the output of build-site.py (_site by default), because the blog and l
 - No {{PLACEHOLDER}} from the template is left in a published page.
 - Every English translatable string has a non-empty translation with matching placeholders in every i18n/<lang>.json.
 - Every page exists in all 20 languages with the right <html lang> (and dir="rtl" for Arabic),
-  canonical link, and all 20 + x-default hreflang links.
+  canonical link, 20 same-page language choices, and all 20 + x-default hreflang links.
+- Internal links stay in the selected language and external link destinations remain unchanged.
 
 Exits 1 and prints each problem when something is wrong.
 """
 import re
 import sys
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import i18n
@@ -28,7 +31,6 @@ ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else REPO / '_site'
 if not (ROOT / 'index.html').exists():
     sys.exit(f'check-site: {ROOT} has no index.html. Run python3 .github/scripts/build-site.py first.')
 SKIP_DIRS = {'.git', '.github', 'templates', 'node_modules', '.beads', '_site'}
-EXPECTED_HREFLANGS = {bcp47 for _, bcp47, _, _ in i18n.LANGUAGES} | {'x-default'}
 NON_EN_PATHS = {lp for lp, _, _, _ in i18n.NON_EN_LANGUAGES}
 problems = []
 
@@ -40,7 +42,14 @@ class PageInspector(HTMLParser):
         self.html_lang = None
         self.html_dir = None
         self.canonicals = []
-        self.hreflangs = set()
+        self.hreflangs = []
+        self.languages = []
+        self.in_switcher = False
+        self.links = []
+
+    def handle_endtag(self, tag):
+        if tag == 'details':
+            self.in_switcher = False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -52,7 +61,14 @@ class PageInspector(HTMLParser):
             if rel == 'canonical' and a.get('href'):
                 self.canonicals.append(a['href'])
             elif rel == 'alternate' and a.get('hreflang') and a.get('href'):
-                self.hreflangs.add(a['hreflang'])
+                self.hreflangs.append((a['hreflang'], a['href']))
+        elif tag == 'details' and 'lang-switch' in a.get('class', '').split():
+            self.in_switcher = True
+        elif tag == 'a' and a.get('href'):
+            if self.in_switcher:
+                self.languages.append((a.get('lang'), a.get('hreflang'), a['href'], a.get('aria-current')))
+            else:
+                self.links.append(a['href'])
         for key in ('href', 'src'):
             if a.get(key):
                 self.refs.append((tag, key, a[key], a.get('rel', '')))
@@ -76,6 +92,7 @@ def target_exists(page, ref):
 
 all_pages = list(pages())
 en_rel_pages = []
+page_links = {}
 
 for page in all_pages:
     rel = page.relative_to(ROOT)
@@ -106,9 +123,17 @@ for page in all_pages:
     expected_canon = i18n.canonical_url(base_rel.as_posix(), lang_path)
     if parser.canonicals != [expected_canon]:
         problems.append(f'{rel}: canonical {parser.canonicals!r} != [{expected_canon!r}]')
-    missing_hl = EXPECTED_HREFLANGS - parser.hreflangs
-    if missing_hl:
-        problems.append(f'{rel}: missing hreflang links: {sorted(missing_hl)}')
+    targets = {code: i18n.canonical_url(base_rel.as_posix(), lp) for lp, code, _, _ in i18n.LANGUAGES}
+    expected_alternates = {**targets, 'x-default': targets['en']}
+    if Counter(parser.hreflangs) != Counter(expected_alternates.items()):
+        problems.append(f'{rel}: missing, duplicate or incorrect hreflang links')
+    actual_switch = Counter((lang, code, urljoin(expected_canon, href), current)
+                            for lang, code, href, current in parser.languages)
+    expected_switch = Counter((code, code, url, 'true' if code == expected_bcp47 else None)
+                              for code, url in targets.items())
+    if actual_switch != expected_switch:
+        problems.append(f'{rel}: language switcher does not link to every version of this page')
+    page_links[rel] = parser.links
 
     for tag, key, ref, rel_attr in parser.refs:
         if ref.startswith(('mailto:', 'tel:', 'data:', '#')):
@@ -128,24 +153,47 @@ for page in all_pages:
             if page.name != '404.html':
                 problems.append(f'{rel}: absolute path {ref} breaks under github.io/OwnDataClub/; use a relative path')
             continue
+        if tag == 'script' and re.search(r'/js/projects(?:-[a-z]+)?\.js$', ref):
+            expected_js = 'projects.js' if lang_path == 'en' else f'projects-{lang_path}.js'
+            if Path(ref).name != expected_js:
+                problems.append(f'{rel}: expected project data from {expected_js}')
         if not target_exists(page, ref):
             problems.append(f'{rel}: {key}="{ref}" points at nothing')
 
-# Every English page must exist in every non-English language, along with projects-<lang>.js.
+# Every English page must exist in every non-English language.
 for lang_path, _, _, _ in i18n.NON_EN_LANGUAGES:
-    if not (ROOT / 'assets' / 'js' / f'projects-{lang_path}.js').exists():
-        problems.append(f'assets/js/projects-{lang_path}.js is missing')
     for rel in en_rel_pages:
-        if not (ROOT / lang_path / rel).exists():
-            problems.append(f'{lang_path}/{rel.as_posix()} is missing')
+        localized = Path(lang_path) / rel
+        if localized not in page_links:
+            problems.append(f'{localized} is missing')
+            continue
+        # Relative page links should stay inside this language. Shared files such as
+        # the English Atom feed and all external URLs must keep the original target.
+        local_url = i18n.canonical_url(rel.as_posix(), lang_path)
+        en_url = i18n.canonical_url(rel.as_posix())
+        expected_links = []
+        for href in page_links[rel]:
+            target = urljoin(en_url, href)
+            if target.startswith(i18n.SITE_URL) and target.split('#')[0].split('?')[0].endswith(('/', '.html')):
+                target = i18n.SITE_URL + lang_path + '/' + target[len(i18n.SITE_URL):]
+            expected_links.append(target)
+        actual_links = [urljoin(local_url, href) for href in page_links[localized]]
+        if Counter(actual_links) != Counter(expected_links):
+            problems.append(f'{localized}: links differ from the English page or leave the language')
 
 # Check translation catalog completeness and placeholder integrity across all languages.
 required_keys = i18n.required_site_keys(ROOT, REPO)
+data = (ROOT / 'assets/js/projects.js').read_text(encoding='utf-8')
 for lang_path, _, _, _ in i18n.NON_EN_LANGUAGES:
     catalog = i18n.load_catalog(REPO, lang_path)
     if catalog is None:
         problems.append(f'i18n/{lang_path}.json is missing')
         continue
+    projects = ROOT / 'assets/js' / f'projects-{lang_path}.js'
+    if not projects.is_file():
+        problems.append(f'{projects.relative_to(ROOT)} is missing')
+    elif projects.read_text(encoding='utf-8') != i18n.translate_projects_js(data, catalog):
+        problems.append(f'{projects.relative_to(ROOT)} does not match the catalog and English project list')
     missing = sorted(k for k in required_keys if not catalog.get(k, '').strip())
     if missing:
         sample = ', '.join(repr(k[:60]) for k in missing[:5])
@@ -153,9 +201,9 @@ for lang_path, _, _, _ in i18n.NON_EN_LANGUAGES:
         problems.append(f'i18n/{lang_path}.json: {len(missing)} missing translation(s): {sample}{extra}')
     for k in required_keys:
         tr = catalog.get(k)
-        if tr and i18n.placeholder_signature(k) != i18n.placeholder_signature(tr):
+        if tr and not i18n.valid_placeholders(k, tr):
             problems.append(
-                f'i18n/{lang_path}.json: placeholder mismatch for {k[:60]!r}: '
+                f'i18n/{lang_path}.json: placeholder mismatch or invalid nesting for {k[:60]!r}: '
                 f'expected {i18n.placeholder_signature(k)}, got {i18n.placeholder_signature(tr)}'
             )
 
@@ -165,7 +213,6 @@ for f in ('blog/index.html', 'blog/feed.xml'):
         problems.append(f'{f} is missing: build-site.py did not write the blog')
 
 # The project list and the project pages must match.
-data = (ROOT / 'assets/js/projects.js').read_text(encoding='utf-8')
 slugs = re.findall(r"slug:\s*'([a-z0-9-]+)'", data)
 images = re.findall(r"image:\s*'([^']+)'", data)
 if len(slugs) != len(set(slugs)):

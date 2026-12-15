@@ -46,7 +46,7 @@
   .card .meta span:last-child { color: var(--mute); }
   .card h3 { font-size: 26px; margin: 0; }
   .card p { color: var(--mute); font-size: 15px; margin: 0; flex: 1; }
-  .card .acts { display: flex; gap: 8px; margin-top: 6px; }
+  .card .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .card .acts a { font: 600 14px var(--sans); padding: 8px 14px; border-radius: 999px; text-decoration: none; border: 1px solid var(--line); color: var(--paper); }
   .card .acts a:first-child { background: var(--c); border-color: var(--c); color: #0b0f0d; }
   .why { margin-top: 96px; display: grid; grid-template-columns: 1fr 2fr; gap: 48px; }
@@ -68,6 +68,7 @@
   @media (max-width: 640px) {
     .grid { grid-template-columns: 1fr; }
     .why-list { grid-template-columns: 1fr; }
+    .stat { padding: 12px 8px; }
     .stat b { font-size: 24px; }
   }
 </style>

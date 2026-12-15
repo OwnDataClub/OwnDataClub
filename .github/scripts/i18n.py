@@ -50,9 +50,8 @@ VOID_TAGS = {
     'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
     'link', 'meta', 'param', 'source', 'track', 'wbr',
 }
-RAW_TEXT_TAGS = {'script', 'style'}
-SKIP_TRANSLATE_TAGS = {'script', 'style', 'pre', 'svg', 'noscript'}
-LEAF_BLOCK_TAGS = {'title', 'h1', 'h2', 'h3', 'h4', 'p', 'li', 'dt', 'dd', 'figcaption', 'th', 'td'}
+SKIP_TRANSLATE_TAGS = {'script', 'style', 'pre', 'svg'}
+LEAF_BLOCK_TAGS = {'title', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'dt', 'dd', 'figcaption', 'th', 'td'}
 INLINE_TAGS = {'a', 'b', 'strong', 'em', 'i', 'span', 'code', 'time', 'svg', 'br'}
 
 # Exact strings that must never be translated (brand names, project names, URLs, emails, licenses).
@@ -63,7 +62,7 @@ DO_NOT_TRANSLATE = {
     'Sergio Fernández', 'GeiserX', 'GitHub Sponsors', 'Patreon', 'Buy Me a Coffee', 'thanks.dev',
     'OwnGenome', 'OwnHealth', 'Telegram Archive', 'CashPilot', 'DeclaRenta', 'Pumperly',
     'VPN Bypass', 'LynxPrompt', 'akou', 'Biblical Atlas', 'Radares Anunciados',
-    'tailscale-rs and tailscaled-rs', 'Wayback-Archive', 'Wayback-Diff', 'Way-CMS',
+    'Wayback-Archive', 'Wayback-Diff', 'Way-CMS',
     'GPL-3.0-or-later', 'AGPL-3.0-or-later', 'GPL-3.0', 'MIT', 'BSD-3-Clause',
     'GPL-3.0, MIT', 'GPL-3.0-or-later, MIT', 'GPL-3.0, AGPL-3.0', 'CC0-1.0, GPL-3.0-or-later',
     'Hostinger VPS', 'Railway', 'Seeed Studio', 'feed.xml',
@@ -183,10 +182,12 @@ def parse_html(text):
 def render_attrs(attrs):
     out = []
     for k, v in attrs:
+        if k == 'viewbox':  # HTMLParser lowercases inline SVG attributes.
+            k = 'viewBox'
         if v is None:
             out.append(f' {k}')
         else:
-            escaped = html.escape(html.unescape(v), quote=True)
+            escaped = html.escape(v, quote=True)
             out.append(f' {k}="{escaped}"')
     return ''.join(out)
 
@@ -239,7 +240,7 @@ def _extract_segment(node):
             return
         if n.kind != 'element':
             return
-        if n.tag in ('code', 'svg', 'time', 'br'):
+        if n.tag in VOID_TAGS or n.tag in ('code', 'svg', 'time'):
             counts[n.tag] = counts.get(n.tag, 0) + 1
             pname = f'{n.tag}{counts[n.tag]}'
             placeholders[pname] = ('void', render_node(n))
@@ -314,8 +315,54 @@ def placeholder_signature(text):
     return sorted(re.findall(r'</?[a-z]+\d*/?>', text))
 
 
+def valid_placeholders(source, translation):
+    """Allow reordering, but reject crossed tags, nested links and broken pairs."""
+    if placeholder_signature(source) != placeholder_signature(translation):
+        return False
+    stack = []
+    for token in re.findall(r'</?[a-z]+\d*/?>', translation):
+        if token.endswith('/>'):
+            continue
+        if token.startswith('</'):
+            if not stack or stack.pop() != token[2:-1]:
+                return False
+        else:
+            name = token[1:-1]
+            if re.fullmatch(r'a\d+', name) and any(re.fullmatch(r'a\d+', t) for t in stack):
+                return False
+            stack.append(name)
+    return not stack
+
+
+def _translate_attrs(node, catalog, keys_out):
+    """Visit attributes independently, even inside a paragraph translated as one segment."""
+    if node.kind != 'element' or node.tag in SKIP_TRANSLATE_TAGS:
+        return
+    if node.tag == 'details' and 'lang-switch' in (node.get_attr('class') or '').split():
+        return
+    # HTMLParser already decoded character references in these values.
+    attrs = ['aria-label', 'title', 'data-label-details', 'data-label-all', 'data-label-browser']
+    if node.tag == 'meta' and (node.get_attr('name') or node.get_attr('property')) in (
+        'description', 'og:title', 'og:description'
+    ):
+        attrs.append('content')
+    if node.tag == 'img':
+        attrs.append('alt')
+    for attr in attrs:
+        value = (node.get_attr(attr) or '').strip()
+        if value and not is_non_translatable(value):
+            if keys_out is not None:
+                keys_out.add(value)
+            if catalog is not None and value in catalog:
+                node.set_attr(attr, catalog[value])
+    for child in node.children:
+        _translate_attrs(child, catalog, keys_out)
+
+
 def walk_translatable(node, catalog=None, keys_out=None, parent=None, grandparent=None):
     """Walk DOM tree: collect keys into keys_out and/or apply translations from catalog."""
+    if parent is None:
+        _translate_attrs(node, catalog, keys_out)
     if node.kind != 'element' or node.tag in SKIP_TRANSLATE_TAGS:
         return
     if node.tag == 'details' and 'lang-switch' in (node.get_attr('class') or '').split():
@@ -341,35 +388,7 @@ def walk_translatable(node, catalog=None, keys_out=None, parent=None, grandparen
             walk_translatable(c, catalog, keys_out, node, parent)
         return
 
-    # 1. Translatable attributes
-    if node.tag == 'meta':
-        name = node.get_attr('name') or node.get_attr('property') or ''
-        if name in ('description', 'og:title', 'og:description'):
-            val = html.unescape(node.get_attr('content') or '').strip()
-            if val and not is_non_translatable(val):
-                if keys_out is not None:
-                    keys_out.add(val)
-                if catalog is not None and val in catalog:
-                    node.set_attr('content', catalog[val])
-    elif node.tag == 'img':
-        alt = html.unescape(node.get_attr('alt') or '').strip()
-        if alt and not is_non_translatable(alt):
-            if keys_out is not None:
-                keys_out.add(alt)
-            if catalog is not None and alt in catalog:
-                node.set_attr('alt', catalog[alt])
-
-    for attr_name in ('aria-label', 'data-label-details', 'data-label-all', 'data-label-browser'):
-        val = node.get_attr(attr_name)
-        if val is not None:
-            val_u = html.unescape(val).strip()
-            if val_u and not is_non_translatable(val_u):
-                if keys_out is not None:
-                    keys_out.add(val_u)
-                if catalog is not None and val_u in catalog:
-                    node.set_attr(attr_name, catalog[val_u])
-
-    # 2. Leaf block elements
+    # Leaf block elements
     if node.tag in LEAF_BLOCK_TAGS:
         if _is_container_li(node, parent) or _is_single_link_block(node):
             for c in node.children:
@@ -384,7 +403,7 @@ def walk_translatable(node, catalog=None, keys_out=None, parent=None, grandparen
                 node.children = parse_html(rebuilt).children
         return
 
-    # 3. Standalone inline/div elements with direct text and no block children
+    # Standalone inline/div elements with direct text and no block children
     if node.tag in ('a', 'b', 'span', 'em', 'div'):
         has_block_child = any(
             c.kind == 'element' and c.tag not in INLINE_TAGS for c in node.children
@@ -406,30 +425,28 @@ def walk_translatable(node, catalog=None, keys_out=None, parent=None, grandparen
         walk_translatable(c, catalog, keys_out, node, parent)
 
 
+# Limit translation to display fields. Slugs, filter keys, URLs and licenses stay verbatim.
+PROJECT_FIELD = re.compile(r"^(\s*(?:name|category|tagline|summary):\s*)'((?:\\'|[^'])*)'", re.M)
+
+
 def extract_projects_js_strings(js_text):
-    """Extract translatable category, tagline, summary strings from assets/js/projects.js."""
     found = set()
-    for field in ('category', 'tagline', 'summary'):
-        for m in re.finditer(rf"{field}:\s*'((?:\\'|[^'])*)'", js_text):
-            s = m.group(1).replace("\\'", "'")
-            if s and not is_non_translatable(s):
-                found.add(s)
+    for _, raw in PROJECT_FIELD.findall(js_text):
+        value = raw.replace("\\'", "'")
+        if value and not is_non_translatable(value):
+            found.add(value)
     return found
 
 
 def translate_projects_js(js_text, catalog):
     """Produce a localized copy of assets/js/projects.js using catalog."""
     def repl(m):
-        prefix, raw_val = m.group(1), m.group(2)
-        val = raw_val.replace("\\'", "'")
-        tr = catalog.get(val, val)
-        escaped = tr.replace('\\', '\\\\').replace("'", "\\'")
-        return f"{prefix}'{escaped}'"
+        value = m.group(2).replace("\\'", "'")
+        if value not in catalog or is_non_translatable(value):
+            return m.group(0)
+        return m.group(1) + json.dumps(catalog[value], ensure_ascii=False)
 
-    out = js_text
-    for field in ('category', 'tagline', 'summary'):
-        out = re.sub(rf"({field}:\s*)'((?:\\'|[^'])*)'", repl, out)
-    return out
+    return PROJECT_FIELD.sub(repl, js_text)
 
 
 def canonical_url(rel_path_posix, lang_path='en'):
@@ -472,15 +489,16 @@ def build_lang_switcher(rel_path_posix, current_lang_path, catalog=None):
     items = []
     for lp, bcp47, native_name, _ in LANGUAGES:
         target_file = rel_path_posix if lp == 'en' else f'{lp}/{rel_path_posix}'
-        href = relative_url_between(cur_file, target_file)
+        # GitHub Pages serves the root 404 at arbitrary depths.
+        href = '/' + target_file if rel_path_posix == '404.html' else relative_url_between(cur_file, target_file)
         cur_attr = ' aria-current="true"' if lp == current_lang_path else ''
         items.append(
-            f'<li><a href="{html.escape(href, quote=True)}" hreflang="{bcp47}" lang="{bcp47}"{cur_attr}>'
+            f'<li><a href="{html.escape(href, quote=True)}" hreflang="{bcp47}" lang="{bcp47}" dir="auto"{cur_attr}>'
             f'{html.escape(native_name)}</a></li>'
         )
     return (
         f'<details class="lang-switch">'
-        f'<summary aria-label="{html.escape(label, quote=True)}">{GLOBE_SVG}<span>{html.escape(cur_name)}</span></summary>'
+        f'<summary aria-label="{html.escape(label, quote=True)} · {html.escape(cur_name)}">{GLOBE_SVG}<span>{html.escape(cur_name)}</span></summary>'
         f'<ul class="lang-menu" aria-label="{html.escape(label, quote=True)}">{"".join(items)}</ul>'
         f'</details>'
     )
@@ -502,13 +520,9 @@ def rewrite_localized_urls(root, rel_path_posix, lang_path):
             return ref
         resolved = posixpath.normpath(posixpath.join(page_dir, base))
         if is_projects_js and resolved == 'assets/js/projects.js':
-            return f'../{base[:-3]}-{lang_path}.js{suffix}'
+            resolved = f'assets/js/projects-{lang_path}.js'
         if resolved.startswith(('assets/', 'blog/images/')) or resolved == 'blog/feed.xml':
-            if resolved == 'blog/feed.xml' and page_dir == 'blog':
-                return f'../../blog/feed.xml{suffix}'
-            if resolved.startswith('blog/images/') and page_dir.startswith('blog/'):
-                return f'../../../{resolved}{suffix}'
-            return f'../{base}{suffix}'
+            return posixpath.relpath(resolved, posixpath.join(lang_path, page_dir)) + suffix
         return ref
 
     def walk(n):
@@ -529,18 +543,23 @@ def rewrite_localized_urls(root, rel_path_posix, lang_path):
     walk(root)
 
 
-def localize_dates(root, catalog):
-    """Localize <time datetime="YYYY-MM-DD">4 December 2026</time> month names."""
+def localize_dates(root, catalog, lang_path):
+    """Format blog dates from the machine-readable ISO value in both posts and lists."""
+    formats = {
+        'es': '{d} de {m} de {y}', 'pt': '{d} de {m} de {y}', 'de': '{d}. {m} {y}',
+        'zh': '{y}年{n}月{d}日', 'ja': '{y}年{n}月{d}日', 'ko': '{y}년 {n}월 {d}일',
+    }
+
     def walk(n):
         if n.kind != 'element':
             return
-        if n.tag == 'time' and n.get_attr('datetime'):
-            txt = ''.join(c.text for c in n.children if c.kind == 'text').strip()
-            for m_en in MONTH_NAMES_EN:
-                if m_en in txt and m_en in catalog:
-                    new_txt = txt.replace(m_en, catalog[m_en])
-                    n.children = [Node('text', text=html.escape(new_txt, quote=False))]
-                    break
+        if n.tag == 'time' and re.fullmatch(r'\d{4}-\d{2}-\d{2}', n.get_attr('datetime') or ''):
+            year, month, day = map(int, n.get_attr('datetime').split('-'))
+            month_key = MONTH_NAMES_EN[month - 1]
+            formatted = formats.get(lang_path, '{d} {m} {y}').format(
+                d=day, m=catalog.get(month_key, month_key), n=month, y=year,
+            )
+            n.children = [Node('text', text=html.escape(formatted, quote=False))]
             return
         for c in n.children:
             walk(c)
@@ -579,29 +598,18 @@ def inject_head_and_switcher(root, rel_path_posix, lang_path, catalog=None):
         links_nodes = parse_html('\n' + hreflang_block(rel_path_posix, lang_path) + '\n').children
         head_el.children.extend(links_nodes)
 
-    header_el = find_first(root, 'header', 'club-header')
-    if header_el is not None:
-        wrap_el = find_first(header_el, 'div', 'wrap')
-        if wrap_el is not None:
-            sw_nodes = parse_html('\n    ' + build_lang_switcher(rel_path_posix, lang_path, catalog) + '\n  ').children
-            wrap_el.children.extend(sw_nodes)
-
-    # Update 404.html home link and script for localized 404 pages
-    if rel_path_posix == '404.html' and lang_path != 'en':
-        def patch_404(n):
-            if n.kind == 'element':
-                if n.tag == 'a' and n.get_attr('id') == 'home':
-                    n.set_attr('href', f'/{lang_path}/')
-                elif n.tag == 'script':
-                    for c in n.children:
-                        if c.kind == 'text' and '/OwnDataClub/' in c.text:
-                            c.text = c.text.replace(
-                                "href = '/OwnDataClub/'",
-                                f"href = '/OwnDataClub/{lang_path}/'",
-                            )
-                for c in n.children:
-                    patch_404(c)
-        patch_404(root)
+    header = find_first(root, 'header', 'club-header')
+    if rel_path_posix == '404.html':
+        container = find_first(root, 'main')
+        if lang_path != 'en':
+            home = find_first(container, 'a')
+            if home is not None and home.get_attr('id') == 'home':
+                home.set_attr('href', f'/{lang_path}/')
+    else:
+        container = find_first(header, 'div', 'wrap') if header else None
+    if container is not None:
+        switcher = build_lang_switcher(rel_path_posix, lang_path, catalog)
+        container.children.extend(parse_html('\n    ' + switcher + '\n  ').children)
 
 
 def load_catalog(repo_root, lang_path):
