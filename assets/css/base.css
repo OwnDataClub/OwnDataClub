@@ -87,13 +87,12 @@ pre.code .c { color: var(--mute); }
 .club-footer a { color: var(--text); text-decoration: none; }
 .club-footer a:hover { color: var(--paper); text-decoration: underline; }
 @media (max-width: 720px) {
-  .club-header .wrap { gap: 10px; }
+  .club-header .wrap { flex-wrap: wrap; height: auto; padding-block: 10px; gap: 8px 12px; }
   .club-footer .wrap { grid-template-columns: 1fr; }
   .club-footer ul { justify-content: flex-start; }
-  .club-nav { gap: 12px; font-size: 14px; }
-  .club-logo img { height: 22px; }
-  .lang-switch summary { padding: 5px 8px; font-size: 12px; }
-  .lang-switch summary span { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+  .club-nav { order: 3; width: 100%; margin-inline-start: 0; gap: 14px; font-size: 14px; overflow-x: auto; }
+  .club-logo img { height: 24px; }
+  .lang-switch summary { padding: 5px 10px; font-size: 12px; }
   .lang-menu { grid-template-columns: repeat(2, minmax(118px, 1fr)); }
 }
 
