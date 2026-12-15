@@ -174,7 +174,9 @@ for lang_path, _, _, _ in i18n.NON_EN_LANGUAGES:
         expected_links = []
         for href in page_links[rel]:
             target = urljoin(en_url, href)
-            if target.startswith(i18n.SITE_URL) and target.split('#')[0].split('?')[0].endswith(('/', '.html')):
+            # Only relative links are localized; an explicit absolute URL is kept as written.
+            if (not href.startswith(('http://', 'https://', '//')) and target.startswith(i18n.SITE_URL)
+                    and target.split('#')[0].split('?')[0].endswith(('/', '.html'))):
                 target = i18n.SITE_URL + lang_path + '/' + target[len(i18n.SITE_URL):]
             expected_links.append(target)
         actual_links = [urljoin(local_url, href) for href in page_links[localized]]

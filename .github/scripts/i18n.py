@@ -426,13 +426,18 @@ def walk_translatable(node, catalog=None, keys_out=None, parent=None, grandparen
 
 
 # Limit translation to display fields. Slugs, filter keys, URLs and licenses stay verbatim.
-PROJECT_FIELD = re.compile(r"^(\s*(?:name|category|tagline|summary):\s*)'((?:\\'|[^'])*)'", re.M)
+PROJECT_FIELD = re.compile(r"^(\s*(?:name|category|tagline|summary):\s*)'((?:\\.|[^'\\\n])*)'", re.M)
+
+
+def _unescape_js_single(raw):
+    """Decode the simple escapes used in projects.js single-quoted strings."""
+    return re.sub(r'\\(.)', lambda m: {'n': '\n', 't': '\t'}.get(m.group(1), m.group(1)), raw)
 
 
 def extract_projects_js_strings(js_text):
     found = set()
     for _, raw in PROJECT_FIELD.findall(js_text):
-        value = raw.replace("\\'", "'")
+        value = _unescape_js_single(raw)
         if value and not is_non_translatable(value):
             found.add(value)
     return found
@@ -441,7 +446,7 @@ def extract_projects_js_strings(js_text):
 def translate_projects_js(js_text, catalog):
     """Produce a localized copy of assets/js/projects.js using catalog."""
     def repl(m):
-        value = m.group(2).replace("\\'", "'")
+        value = _unescape_js_single(m.group(2))
         if value not in catalog or is_non_translatable(value):
             return m.group(0)
         return m.group(1) + json.dumps(catalog[value], ensure_ascii=False)
